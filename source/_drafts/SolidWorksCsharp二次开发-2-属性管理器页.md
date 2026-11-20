@@ -255,11 +255,6 @@ sel.Height = 50;
 sel.SingleEntityOnly = false;
 ```
 
-<div align="center">
-    <img src="/img/solid/PMP1.png" style="width:50%" align="center"/>
-    <p>图1 属性管理器页各控件效果</p>
-</div>
-
 ## 4.内嵌WinForms控件与ActiveX
 
 SolidWorks原生控件毕竟有限，有时候需要嵌入Windows控件。属性管理器页支持通过窗口句柄嵌入WinForms控件和ActiveX控件。**需要注意的是，两者都必须用`AddControl2`添加。**
@@ -374,18 +369,13 @@ public void OnClose(int Reason)
 }
 ```
 
-<div align="center">
-    <img src="/img/solid/PMP2.png" style="width:50%" align="center"/>
-    <p>图2 内嵌控件与确定后汇总</p>
-</div>
-
 ## 6.演示效果
 
 点击工具栏上的“属性管理器页”按钮，左侧会弹出包含上述全部控件的页面，填写后点击“确定”，会弹出所填内容的汇总。效果如下图所示：
 
 <div align="center">
-    <img src="/img/solid/PMP3.png" style="width:80%" align="center"/>
-    <p>图3 效果展示</p>
+    <img src="/img/solid/PropertyManagerPage1.png" style="width:50%" align="center"/>
+    <p>图 属性管理器页效果</p>
 </div>
 
 完整代码可在<a href="https://github.com/slacker-HD/solid/" target="_blank">Github.com</a>下载。

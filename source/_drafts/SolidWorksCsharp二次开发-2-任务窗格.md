@@ -7,15 +7,13 @@ tags:
 comments: true
 category: SolidWorks二次开发
 ---
-任务窗格（Task Pane）是SolidWorks界面右侧可以收起、展开的面板，默认显示设计库、文件探索器等。用插件也可以创建自己的任务窗格，把常用功能做成一个常驻面板。由于SolidWorks原生只提供了任务窗格的“壳”，具体内容一般用WinForms控件填充。
+任务窗格（Task Pane）是SolidWorks界面右侧可以收起、展开的面板，默认显示设计库、文件探索器等。用插件也可以创建自己的任务窗格，把常用功能做成一个常驻面板。由于SolidWorks原生只提供了任务窗格的“壳”，具体内容一般用WinForms控件填充。本文介绍任务窗格的创建、工具栏按钮（Toolbar button）的添加、WinForms控件的嵌入以及显示与隐藏的切换。
 
-本文以SampleTaskPane工程为例，介绍任务窗格的创建、工具栏按钮的添加、WinForms控件的嵌入以及显示与隐藏的切换。
-
-示例沿用前文的环境配置，创建命令组、添加Ribbon按钮的部分与SampleRibbon一致，在此不再赘述。
+示例沿用前文的环境配置，创建命令组（CommandGroup）、添加Ribbon按钮（Toolbar item）的部分与SampleRibbon一致，在此不再赘述。
 
 ## 1.创建任务窗格
 
-创建任务窗格用`ISldWorks.CreateTaskpaneView2`方法，参数为图标路径和工具提示。创建出来后，用`AddStandardButton`和`AddCustomButton`添加任务窗格顶部的一排工具栏按钮，其中标准按钮用`swTaskPaneBitmapsOptions_e`枚举指定图标，自定义按钮则传入自己的图标文件，示例代码如下：
+创建任务窗格用`ISldWorks.CreateTaskpaneView2`方法，参数为图标路径和工具提示。创建出来后，用`AddStandardButton`和`AddCustomButton`添加任务窗格顶部的一排工具栏按钮，其中标准按钮（Standard button）用`swTaskPaneBitmapsOptions_e`枚举指定图标，自定义按钮（Custom button）则传入自己的图标文件，示例代码如下：
 
 ```c#
 // 1) 创建任务窗格页（图标 + 工具提示）
@@ -34,11 +32,6 @@ _taskPaneView.AddStandardButton(
     (int)swTaskPaneBitmapsOptions_e.swTaskPaneBitmapsOptions_Options, "选项");
 _taskPaneView.AddCustomButton(icon, "自定义按钮");
 ```
-
-<div align="center">
-    <img src="/img/solid/TaskPane1.png" style="width:60%" align="center"/>
-    <p>图1 创建任务窗格</p>
-</div>
 
 ## 2.嵌入WinForms控件
 
@@ -64,7 +57,7 @@ _taskPaneView.ShowView();
 _paneVisible = true;
 ```
 
-**需要注意的是，嵌入的控件必须用字段保持引用，任务窗格对象也要保持引用，否则会被垃圾回收，窗格内容就会变成空白。**这与属性管理器页的处理方式一样，也是因为对象作为COM宿主跨了托管/非托管边界。
+**需要注意的是，嵌入的控件必须用字段保持引用，任务窗格对象也要保持引用，否则会被垃圾回收，窗格内容就会变成空白。**这与属性管理器页（PropertyManager page）的处理方式一样，也是因为对象作为COM宿主跨了托管/非托管边界。
 
 任务窗格的工具栏按钮点击后，会触发`TaskPaneToolbarButtonClicked`事件，处理方法返回一个`int`（目前保留），代码如下：
 
@@ -280,11 +273,11 @@ public bool DisconnectFromSW()
 
 ## 7.演示效果
 
-插件加载后右侧会出现自定义任务窗格，顶部有添加的工具栏按钮，窗格内嵌入了WinForms控件。点击工具栏上的“任务窗格”按钮可以收起或展开窗格，效果如下图所示：
+插件加载后，点击工具栏上的任务窗格按钮，右侧会显示自定义任务窗格，嵌入的WinForms控件可以正常操作。效果如下图所示：
 
 <div align="center">
-    <img src="/img/solid/TaskPane2.png" style="width:80%" align="center"/>
-    <p>图2 效果展示</p>
+    <img src="/img/solid/TaskPane1.png" style="width:60%" align="center"/>
+    <p>图 任务窗格效果</p>
 </div>
 
 完整代码可在<a href="https://github.com/slacker-HD/solid/" target="_blank">Github.com</a>下载。

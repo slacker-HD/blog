@@ -99,18 +99,31 @@ const ICONS = [
   {
     slug: 'shuffle',
     file: 'media-playlist-shuffle.xpm',
-    crop: ['background', 'topshadowcolor', 'bottomshadowcolor'],
-    canvas: [48, 48],
-    roles: {
-      foreground: 'var(--cde-input)',
-      topshadowcolor: 'var(--cde-panel-light)',
-      bottomshadowcolor: 'var(--cde-panel-shadow)',
-    },
-    outline: {
-      role: 'foreground',
-      color: 'var(--cde-panel-light)',
-    },
-    note: 'shuffle glyph cropped from NsCDE bitmap and coloured like the navigation arrows',
+    /* Hand-drawn vector, following the same 48x48 bitmap.  The path is the
+       glyph's silhouette traced on the pixel grid and then straightened along
+       its long diagonals, so it keeps CDE's crossing arms and swept arrowheads
+       but loses the staircase that made the icon look ragged at the panel's
+       28px.
+
+       Its outline uses the same 2px light stroke and miter joins as the
+       back-to-top arrow; a partial shadow stroke adds the same CDE bevel cue.
+       The fill stays the select colour, and the whole body is one path, so
+       the crossing has no seam. */
+    svg:
+      '<svg class="fp-icon" viewBox="0 0 48 48" width="48" height="48" ' +
+      'aria-hidden="true" focusable="false">' +
+      '<path fill="var(--cde-input)" d="' +
+      'M33 8L36 8L42 15L36 21L33 21L33 18L28 18L27 19L27 29L33 30L33 27' +
+      'L36 27L42 34L36 40L33 40L33 36L26 36L24 33L22 33L20 36L6 36L6 30' +
+      'L16 30L20 26L20 22L16 18L6 18L6 12L20 12L22 15L25 15L27 12L33 12Z"/>' +
+      '<path d="M33 8L36 8L42 15L36 21L33 21L33 18L28 18L27 19L27 29L33 30' +
+      'L33 27L36 27L42 34L36 40L33 40L33 36L26 36L24 33L22 33L20 36L6 36' +
+      'L6 30L16 30L20 26L20 22L16 18L6 18L6 12L20 12L22 15L25 15L27 12L33 12Z" ' +
+      'fill="none" stroke="var(--cde-panel-light)" stroke-width="2" stroke-linejoin="miter"/>' +
+      '<path d="M20 36H6V30M6 18V12H20" fill="none" ' +
+      'stroke="var(--cde-panel-shadow)" stroke-width="2"/>' +
+      '</svg>',
+    note: 'the shuffle glyph, NsCDE silhouette redrawn as a smooth vector',
   },
   {
     slug: 'subarrow',
@@ -337,6 +350,14 @@ function toSvg(img, opts) {
     paths.push({ colour, svg: `<path fill="${colour}" d="${pathFor(points)}"/>` });
   }
 
+  /* The outline is a Chebyshev dilation of the glyph mask.  `width` is the
+     thickness in source pixels.  The ring is not painted one flat colour:
+     like every bitmap launcher next to it (calendar, printer, palette) it is
+     a CDE bevel -- the faces that look up or to the left take the top shadow
+     (light), the faces that look down or to the right take the bottom shadow
+     (dark).  The hand-drawn icons next to it (go-up, previous-article) draw
+     the same two tones with a 2px stroke. */
+  const ring = o.outline ? Math.max(1, Math.round(o.outline.width || 1)) : 0;
   let outlinePath = '';
   if (o.outline) {
     const maskKeys = new Set(
@@ -348,19 +369,52 @@ function toSvg(img, opts) {
         if (maskKeys.has(img.pixels[y][x])) mask.add(`${x},${y}`);
       }
     }
-    const outline = new Set();
+    const ringCells = new Set();
     for (const cell of mask) {
       const [x, y] = cell.split(',').map(Number);
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -ring; dy <= ring; dy++) {
+        for (let dx = -ring; dx <= ring; dx++) {
           if (dx === 0 && dy === 0) continue;
-          const neighbor = `${x + dx},${y + dy}`;
-          if (!mask.has(neighbor)) outline.add(`${x + dx + 1},${y + dy + 1}`);
+          if (!mask.has(`${x + dx},${y + dy}`)) ringCells.add(`${x + dx},${y + dy}`);
         }
       }
     }
-    const points = [...outline].map((cell) => cell.split(',').map(Number));
-    outlinePath = `<path fill="${o.outline.color}" d="${pathFor(points)}"/>`;
+    /* Which side of the glyph a ring cell sits on: walk outwards until the
+       nearest glyph pixels appear, then read the direction they lie in. */
+    const lightCells = [];
+    const darkCells = [];
+    for (const cell of ringCells) {
+      const [x, y] = cell.split(',').map(Number);
+      let nearest = null;
+      for (let d = 1; d <= ring && !nearest; d++) {
+        const hits = [];
+        for (let dy = -d; dy <= d; dy++) {
+          for (let dx = -d; dx <= d; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
+            if (mask.has(`${x + dx},${y + dy}`)) hits.push([dx, dy]);
+          }
+        }
+        if (hits.length) nearest = hits;
+      }
+      if (!nearest) continue;
+      let sx = 0;
+      let sy = 0;
+      for (const [dx, dy] of nearest) {
+        sx += dx;
+        sy += dy;
+      }
+      /* Sum points from the ring cell towards the glyph: down or right means
+         the cell is above or left of it, so that face catches the light. */
+      const lit = sx + sy > 0 || (sx + sy === 0 && sy > 0);
+      (lit ? lightCells : darkCells).push([x + ring, y + ring]);
+    }
+    if (lightCells.length) {
+      outlinePath += `<path fill="${o.outline.color}" d="${pathFor(lightCells)}"/>`;
+    }
+    if (darkCells.length) {
+      const dark = o.outline.shadowColor || 'var(--cde-panel-shadow)';
+      outlinePath += `<path fill="${dark}" d="${pathFor(darkCells)}"/>`;
+    }
   }
   /* A scaled icon is wrapped rather than rewritten: the paths stay in source
      pixels and one transform enlarges them, which keeps them exact integers
@@ -368,7 +422,7 @@ function toSvg(img, opts) {
      the CSS can keep sizing every panel icon as one square box. */
   const cw = o.canvas ? o.canvas[0] : img.w * scale;
   const ch = o.canvas ? o.canvas[1] : img.h * scale;
-  const pad = o.outline ? 2 : 0;
+  const pad = ring * 2;
   const tx = Math.round((cw - (img.w + pad) * scale) / 2);
   const ty = Math.round((ch - (img.h + pad) * scale) / 2);
   const backgroundColour = [...img.palette].find(
@@ -380,7 +434,7 @@ function toSvg(img, opts) {
     ? [
         ...backgroundPaths.map((path) => path.svg),
         outlinePath,
-        `<g transform="translate(1 1)">${foregroundPaths.map((path) => path.svg).join('')}</g>`,
+        `<g transform="translate(${ring} ${ring})">${foregroundPaths.map((path) => path.svg).join('')}</g>`,
       ].join('')
     : paths.map((path) => path.svg).join('');
   const wrap =
@@ -391,7 +445,8 @@ function toSvg(img, opts) {
     `<!-- generated by tools/build-fp-icons.mjs — do not edit -->\n` +
     `<svg class="${cls}" viewBox="0 0 ${cw} ${ch}" width="${cw}" height="${ch}" ` +
     `shape-rendering="crispEdges" aria-hidden="true" focusable="false">${wrap}</svg>\n`;
-  return { svg, colours: groups.size + (outlinePath ? 1 : 0), paths: paths.length + (outlinePath ? 1 : 0), cw, ch };
+  const outlineCount = (outlinePath.match(/<path /g) || []).length;
+  return { svg, colours: groups.size + (outlineCount ? 1 : 0), paths: paths.length + outlineCount, cw, ch };
 }
 
 /* Only for a human reading the terminal: the silhouette, then a map of which

@@ -8,11 +8,11 @@ comments: true
 category: SolidWorks二次开发
 ---
 
-本节介绍SolidWorks的Ribbon界面开发。SolidWorks 2020已全面采用Ribbon界面，本文介绍如何创建Ribbon标签页、工具栏按钮以及下拉菜单（Flyout）。示例工程沿用前文的环境配置，在此不再赘述。
+本节介绍SolidWorks的Ribbon界面开发。SolidWorks 2020已全面采用Ribbon界面，本文介绍如何创建Ribbon标签页（CommandTab）、工具栏按钮（Toolbar item）以及下拉菜单（Flyout）。示例工程沿用前文的环境配置，在此不再赘述。
 
 ## 1.命令组与命令项
 
-SolidWorks的Ribbon工具栏按钮和菜单项都挂在命令组（CommandGroup）上，一般操作是先创建命令组，再添加命令项，最后把命令项放到Ribbon标签页或者菜单中。命令组由`ICommandManager`接口管理，在`ConnectToSW`中获取，代码如下：
+SolidWorks的Ribbon工具栏按钮（Toolbar item）和菜单项（Menu item）都挂在命令组（CommandGroup）上，一般操作是先创建命令组，再添加命令项，最后把命令项放到Ribbon标签页或者菜单中。命令组由`ICommandManager`接口管理，在`ConnectToSW`中获取，代码如下：
 
 ```c#
 public bool ConnectToSW(object ThisSW, int Cookie)
@@ -33,14 +33,35 @@ public bool ConnectToSW(object ThisSW, int Cookie)
 }
 ```
 
-创建命令组用`ICommandManager.CreateCommandGroup2`方法，第一个参数是命令组ID（自定义，需保证唯一），第二个参数是显示名称，示例代码如下：
+创建命令组用`ICommandManager.CreateCommandGroup2`方法，调用本身很简单，先看代码：
 
 ```c#
 ICommandGroup cmdGroup;
 
+cmdGroup = iCmdMgr.CreateCommandGroup2(mainCmdGroupID, Title, ToolTip, "", -1, ignorePrevious, ref cmdGroupErr);
+```
+
+参数依次是：
+
++ `UserID`（这里传`mainCmdGroupID`）：命令组ID，自定义整数，需保证唯一；
++ `Title`：命令组显示名称；
++ `ToolTip`：工具提示；
++ `Hint`（这里传`""`）：状态栏提示，先留空；
++ `Position`（这里传`-1`）：命令组在CommandManager中的位置，0表示最前，-1表示最后；
++ `IgnorePreviousVersion`（这里传`ignorePrevious`）：是否忽略注册表里保存的旧命令组数据；
++ `Errors`（这里传`cmdGroupErr`）：返回的错误码。
+
+调用之前要把这些参数准备好。`mainCmdGroupID`、`Title`、`ToolTip`直接定义即可：
+
+```c#
+public const int mainCmdGroupID = 5001;
 string Title = "SampleRibbon";
 string ToolTip = "SampleRibbon";
+```
 
+`ignorePrevious`要根据注册表里的旧命令ID判断。SolidWorks会把命令组里各个命令的ID保存到注册表，下次启动时会尝试复用。当我们在开发过程中增删了按钮，命令ID的集合发生了变化，就会因为复用旧数据而出现按钮错位、图标不对等问题。所以创建命令组之前，先用`GetGroupDataFromRegistry`读出注册表里的旧ID，与自己代码中当前的`knownIDs`比较，不一致时把`ignorePrevious`置为`true`，强制重建命令组：
+
+```c#
 int cmdGroupErr = 0;
 bool ignorePrevious = false;
 
@@ -63,31 +84,53 @@ else
 {
     ignorePrevious = true;
 }
-
-// 创建命令组
-cmdGroup = iCmdMgr.CreateCommandGroup2(mainCmdGroupID, Title, ToolTip, "", -1, ignorePrevious, ref cmdGroupErr);
 ```
 
-**注意：SolidWorks会把命令组里各个命令的ID保存到注册表，下次启动时会尝试复用。当我们在开发过程中增删了按钮，命令ID的集合发生了变化，就会因为复用旧数据而出现按钮错位、图标不对等问题。**所以上面的代码先用`GetGroupDataFromRegistry`读出注册表里的旧ID，与自己代码中当前的`knownIDs`比较，不一致时把`ignorePrevious`置为`true`，强制重建命令组。ID的比较由自己写的`CompareIDs`方法完成，无非是排序后逐一比对，在此不再赘述。
+ID的比较由自己写的`CompareIDs`方法完成，无非是遍历比对，在此不再赘述。准备完这些参数，就可以调用前面的`CreateCommandGroup2`创建命令组了。
 
-命令项用`ICommandGroup.AddCommandItem2`方法添加，各参数含义在官方示例中都有说明：
+命令项用`ICommandGroup.AddCommandItem2`方法添加，先看一个按钮的调用：
+
+```c#
+cmdGroup.AddCommandItem2(
+    "打开窗体", -1, "打开测试窗体", "打开窗体",
+    0, "OnCmd1_Click", "OnEnableAll", cmdButtonId, menuToolbarOption);
+```
+
+参数依次是：
 
 + `Name`：菜单/工具栏上显示的名称；
 + `Position`：位置，-1表示排在末尾；
 + `HintString`：鼠标悬停时状态栏的提示；
 + `Tooltip`：工具提示；
-+ `ImageListIndex`：图标索引，对应IconList图标条中的第几个图标；
++ `ImageListIndex`：图标索引（从0开始），对应IconList图标条中的第几个图标；
 + `CallbackFunction`：点击回调方法名；
 + `EnableMethod`：启用/状态回调方法名；
 + `UserID`：命令唯一ID；
-+ `ItemType`：显示类型，菜单项、工具栏项或两者都显示。
++ `ItemType`：显示类型，菜单项（Menu item）、工具栏项（Toolbar item）或两者都显示。
 
-为了演示，这里依次添加“打开窗体”、“信息提示”和“开关按钮”三个命令，分别用于显示Windows窗体、弹出提示对话框和实现按钮toggle（开关）功能，代码如下：
+调用之前要准备好命令ID、图标索引、回调方法名和显示类型。命令ID是自定义整数，示例里三个按钮的ID分别定义如下；图标索引对应后面`IconList`图标条里的位置；显示类型用`swCommandItemType_e`按位或得到：
+
+```c#
+public const int cmdButtonId = 1002;
+public const int cmdButton2Id = 1003;
+public const int cmdButton3Id = 1004;
+```
 
 ```c#
 // 命令显示类型：同时显示在菜单和工具栏
 int menuToolbarOption = (int)(swCommandItemType_e.swMenuItem | swCommandItemType_e.swToolbarItem);
+```
 
+回调方法名只是普通字符串，SolidWorks会通过反射在本类中寻找同名的方法，所以方法必须是`public`的。上面的代码中点击回调都不带参数，而启用回调返回一个`int`，约定如下：
+
++ 0：取消选中并禁用；
++ 1：取消选中并启用；
++ 2：选中并禁用；
++ 3：选中并启用。
+
+返回值还可以按位或8表示隐藏命令项，这里用不到就不再赘述。利用返回3实现“按下”外观，就得到了开关按钮。为了演示，这里依次添加“打开窗体”、“信息提示”和“开关按钮”三个命令，分别用于显示Windows窗体、弹出提示对话框和实现按钮toggle（开关）功能，代码如下：
+
+```c#
 // 按钮1：打开窗体
 cmdGroup.AddCommandItem2(
     "打开窗体",                              // 按钮名称
@@ -118,14 +161,7 @@ cmdGroup.HasMenu = true;
 cmdGroup.Activate();
 ```
 
-需要注意的是，回调方法名只是普通字符串，SolidWorks会通过反射在本类中寻找同名的方法，所以方法必须是`public`的，并且最好遵循官方约定。上面的代码中点击回调都不带参数，而启用回调返回一个`int`，约定如下：
-
-+ 0：取消选中并禁用；
-+ 1：取消选中并启用；
-+ 2：选中并禁用；
-+ 3：选中并启用。
-
-返回值还需要在0和1的基础上加8表示“隐藏文字”等，这里用不到就不再赘述。利用返回3实现“按下”外观，就得到了开关按钮。按钮的回调代码如下：
+按钮的回调代码如下：
 
 ```c#
 /// <summary>按钮1点击回调：打开“对话框 1”（frmMain）</summary>
@@ -162,7 +198,7 @@ public int OnEnableToggle()
 
 ## 2.图标设置
 
-命令组和命令项的图标通过两组字符串数组设置。命令组主图标是CommandManager标签页上显示的大图标，命令项图标则是一张横向的“图标条”，其中第几个图标由`AddCommandItem2`的`ImageListIndex`参数决定。SolidWorks需要6种尺寸的图标以适配不同的显示缩放比例，示例中按20、32、40、64、96、128六种像素尺寸分别指定，代码如下：
+命令组和命令项的图标通过两组字符串数组设置。命令组主图标是CommandManager标签页上显示的大图标，命令项图标则是一张横向的“图标条”，其中图标的索引由`AddCommandItem2`的`ImageListIndex`参数决定（从0开始）。SolidWorks需要6种尺寸的图标以适配不同的显示缩放比例，示例中按20、32、40、64、96、128六种像素尺寸分别指定，代码如下：
 
 ```c#
 private void LoadIcons()
@@ -214,9 +250,31 @@ cmdGroup.MainIconList = mainIcons;  // 命令组在CommandManager标签页上的
 cmdGroup.IconList = icons;           // 各命令项图标（横向图标条）
 ```
 
-## 3.添加Ribbon标签页
+## 3.添加Ribbon标签页（CommandTab）
 
-命令组创建好以后，还需要把它放到Ribbon界面上，这一步通过`CommandTab`完成。`AddCommandTab`为指定文档类型创建一个标签页，再用`CommandTabBox`往标签页里放命令，多个Box之间会自动显示分隔线，示例代码如下：
+命令组创建好以后，还需要把它放到Ribbon界面上，这一步通过`CommandTab`完成。示例里把它封装成了`AddRibbonTab`方法，先看调用：
+
+```c#
+AddRibbonTab(type, Title, cmdGroup);
+```
+
+参数分别是文档类型、标签页标题和前面创建的命令组。为避免有的文档类型下看不到按钮，示例对零件、装配体、工程图三种文档类型循环调用：
+
+```c#
+// 支持的文档类型：零件、装配体、工程图
+int[] docTypes = new int[]{
+    (int)swDocumentTypes_e.swDocASSEMBLY,
+    (int)swDocumentTypes_e.swDocDRAWING,
+    (int)swDocumentTypes_e.swDocPART
+};
+
+foreach (int type in docTypes)
+{
+    AddRibbonTab(type, Title, cmdGroup);
+}
+```
+
+`AddRibbonTab`内部先用`AddCommandTab`创建标签页，再用`CommandTabBox.AddCommands`往标签页里放命令，多个Box之间会自动显示分隔线，代码如下：
 
 ```c#
 private void AddRibbonTab(int docType, string title, ICommandGroup cmdGroup)
@@ -250,59 +308,60 @@ private void AddRibbonTab(int docType, string title, ICommandGroup cmdGroup)
 }
 ```
 
-其中CommandGroup的`get_CommandID`方法按索引取出命令项ID，再交给`CommandTabBox.AddCommands`添加。为避免有的文档类型下看不到按钮，示例对零件、装配体、工程图三种文档类型循环调用，代码如下：
-
-```c#
-// 支持的文档类型：零件、装配体、工程图
-int[] docTypes = new int[]{
-    (int)swDocumentTypes_e.swDocASSEMBLY,
-    (int)swDocumentTypes_e.swDocDRAWING,
-    (int)swDocumentTypes_e.swDocPART
-};
-
-foreach (int type in docTypes)
-{
-    AddRibbonTab(type, Title, cmdGroup);
-}
-```
+其中CommandGroup的`get_CommandID`方法按索引取出命令项ID，再交给`CommandTabBox.AddCommands`添加。
 
 ## 4.下拉菜单（Flyout）
 
-下拉菜单（Flyout）是带下拉箭头的按钮，点击后展开一组子命令。它由`ICommandManager.CreateFlyoutGroup2`创建，参数依次为分组ID、标题、工具提示、状态栏提示、下拉按钮自身图标、菜单项图标条以及两个回调方法名，示例代码如下：
+下拉菜单（Flyout）是带下拉箭头的按钮，点击后展开一组子命令。它由`ICommandManager.CreateFlyoutGroup2`创建，先看调用：
 
 ```c#
-private void CreateFlyout()
+FlyoutGroup flyGroup = iCmdMgr.CreateFlyoutGroup2(
+    flyoutGroupID,
+    "下拉菜单 Tooltip",  // 标题
+    "下拉菜单",          // 工具提示
+    "下拉菜单提示",       // 状态栏提示
+    flyoutMainIcons,     // 下拉按钮自身图标
+    flyoutIcons,         // 下拉菜单项图标（图标条）
+    "FlyoutCallback",    // 下拉按钮点击回调
+    "FlyoutEnable");     // 下拉按钮启用回调
+```
+
+参数依次是：
+
++ `UserID`（这里传`flyoutGroupID`）：下拉菜单分组ID，自定义整数，需保证唯一；
++ `Title`：标题，在SolidWorks里实际显示为按钮工具提示；
++ `ToolTip`：工具提示，实际显示为按钮名称；
++ `Hint`：状态栏提示；
++ `MainIconList`：下拉按钮自身图标，6种尺寸；
++ `IconList`：下拉菜单项图标条，6种尺寸；
++ `Callback`：下拉按钮点击回调方法名；
++ `EnableCallback`：下拉按钮启用回调方法名。
+
+调用之前要准备好分组ID、图标数组和回调方法名。分组ID自定义即可；图标数组的加载和普通按钮一样，前面已经说明；回调方法名是普通字符串，由SolidWorks反射调用。创建之前还要先移除同ID的旧分组，避免重复，代码如下：
+
+```c#
+// 如果已存在先移除，避免重复
+FlyoutGroup oldFlyout = iCmdMgr.GetFlyoutGroup(flyoutGroupID) as FlyoutGroup;
+if (oldFlyout != null)
 {
-    // 如果已存在先移除，避免重复
-    FlyoutGroup oldFlyout = iCmdMgr.GetFlyoutGroup(flyoutGroupID) as FlyoutGroup;
-    if (oldFlyout != null)
-    {
-        iCmdMgr.RemoveFlyoutGroup(flyoutGroupID);
-        oldFlyout = null;
-    }
-
-    // 创建下拉菜单分组
-    FlyoutGroup flyGroup = iCmdMgr.CreateFlyoutGroup2(
-        flyoutGroupID,
-        "下拉菜单 Tooltip",  // 标题
-        "下拉菜单",          // 工具提示
-        "下拉菜单提示",       // 状态栏提示
-        flyoutMainIcons,     // 下拉按钮自身图标
-        flyoutIcons,         // 下拉菜单项图标（图标条）
-        "FlyoutCallback",    // 下拉按钮点击回调
-        "FlyoutEnable");     // 下拉按钮启用回调
-
-    if (flyGroup == null)
-    {
-        return;
-    }
-
-    // 下拉菜单样式：简单下拉
-    flyGroup.FlyoutType = (int)swCommandFlyoutStyle_e.swCommandFlyoutStyle_Simple;
-
-    // 记录下拉按钮的命令ID，用于添加到Ribbon
-    _flyoutCmdId = flyGroup.CmdID;
+    iCmdMgr.RemoveFlyoutGroup(flyoutGroupID);
+    oldFlyout = null;
 }
+```
+
+创建之后判断返回值，设置下拉样式，并记下命令ID，后面加到Ribbon时要用：
+
+```c#
+if (flyGroup == null)
+{
+    return;
+}
+
+// 下拉菜单样式：简单下拉
+flyGroup.FlyoutType = (int)swCommandFlyoutStyle_e.swCommandFlyoutStyle_Simple;
+
+// 记录下拉按钮的命令ID，用于添加到Ribbon
+_flyoutCmdId = flyGroup.CmdID;
 ```
 
 **注意：下拉菜单的子项不在启动时添加，而是在下拉按钮的点击回调中动态添加。**如果在启动时就把子项加进去，点击下拉按钮时会报“遇到无效参数”。真正的菜单项在`FlyoutCallback`中构建，代码如下：

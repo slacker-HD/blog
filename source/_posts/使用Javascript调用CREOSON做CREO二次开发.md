@@ -2,8 +2,8 @@
 title: 使用Javascript调用CREOSON做CREO二次开发
 tags:
   - CREO
-  - Nodejs
-  - Javascript
+  - nodejs
+  - javascript
   - CREO二次开发
 comments: true
 category: CREO二次开发
