@@ -6,7 +6,9 @@ tags:
   - 人工智能
 comments: true
 category: 人工智能
+date: 2026-12-01 10:08:28
 ---
+
 
 最近用Ollama在本地跑了一个代码模型，写了个C# WinForm程序，实现“输入需求、生成VBS代码、自动运行、结果反馈”的流程：输入需求后由本地Ollama生成VBScript代码，程序自动调用cscript.exe运行，再把运行结果返回给模型，让模型根据输出自行修正代码。
 
@@ -161,7 +163,7 @@ _chatHistory.Add(new ChatMsg("system", $"VBS脚本执行返回：{runResult}"));
 界面是标准的WinForm，实际运行效果如下：输入需求并发送后，AI回复会流式逐字显示，检测到VBS脚本后自动执行并返回运行结果。
 
 <div align="center">
-    <img src="/img/others/C#ollama.png" style="width:60%" align="center"/>
+    <img src="/img/others/Csharpollama.png" style="width:60%" align="center"/>
     <p>图 程序运行实例</p>
 </div>
 

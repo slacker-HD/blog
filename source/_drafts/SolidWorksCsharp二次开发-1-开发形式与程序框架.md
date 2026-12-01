@@ -8,7 +8,7 @@ comments: true
 category: SolidWorks二次开发
 ---
 
-前面两篇分别搭建了add-in和独立程序的环境，但代码里那几个函数为什么必须写、各自起什么作用，还没有展开。本节先把SolidWorks二次开发的几种形式理一遍，再分别说明独立程序和add-in的程序框架。
+前面两篇分别搭建了add-in和独立程序的环境，本文则先把SolidWorks二次开发的几种形式理一遍，再分别说明独立程序和add-in的程序框架。
 
 ## 1.二次开发的几种形式
 
@@ -47,7 +47,7 @@ if (_swApp == null)
 _swApp.Visible = true;
 ```
 
-**P.S. `new SldWorks()`每次都会启动一个新的SolidWorks进程。** 如果程序里有多处要用到实例，不要在每处都`new`，统一从一个字段或属性里取。
+**P.S. `new SldWorks()`每次都会启动一个新的SolidWorks进程。** 如果程序里有多处要用到实例，不要在每处都`new`，统一从一个变量或属性里取。
 
 ## 3.add-in的必需成员
 
@@ -121,7 +121,7 @@ public bool ConnectToSW(object ThisSW, int Cookie)
 SolidWorks加载插件时调用。两个参数：
 
 - `ThisSW`：SolidWorks主程序对象，实际类型是`ISldWorks`，强转后保存起来。
-- `Cookie`：本次加载的标识，后面`GetCommandManager`、`SetAddinCallbackInfo`都要用到。
+- `Cookie`：顾名思义，记录本次加载的标识等信息，后面`GetCommandManager`、`SetAddinCallbackInfo`都要用到。
 
 返回值决定插件是否继续加载：返回`true`表示加载成功，返回`false`会让SolidWorks把插件卸载掉。
 
