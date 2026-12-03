@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "hexo": {
-    "version": "7.3.0"
+    "version": "8.1.2"
   },
   "scripts": {
     "build": "hexo g",
@@ -11,15 +11,15 @@
     "PreviewDraft": "hexo server --draft"
   },
   "dependencies": {
-    "hexo": "^7.3.0",
-    "hexo-blog-encrypt": "^3.1.9",
+    "hexo": "8.1.2",
+    "hexo-blog-encrypt": "^4.1.0",
     "hexo-cli": "^4.3.2",
     "hexo-deployer-ftpsync": "^0.2.0",
     "hexo-deployer-git": "^4.0.0",
     "hexo-generator-archive": "^2.0.0",
     "hexo-generator-baidu-sitemap": "^0.1.6",
     "hexo-generator-category": "^2.0.0",
-    "hexo-generator-feed": "^3.0.0",
+    "hexo-generator-feed": "^4.0.0",
     "hexo-generator-index": "^4.0.0",
     "hexo-generator-json-content": "^4.2.3",
     "hexo-generator-sitemap": "^3.0.1",
@@ -33,7 +33,7 @@
     "hexo-renderer-stylus": "^3.0.1",
     "hexo-server": "^3.0.0",
     "hexo-tag-ruby": "^1.0.2",
-    "lodash": "^4.17.21",
+    "lodash": "^4.18.1",
     "particles.js": "^2.0.0"
   }
 }
